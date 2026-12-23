@@ -646,7 +646,7 @@ Wi-Fi aceita também `ssid`/`password` direto na `DeviceConfig`, além do arquiv
 - [x] Terminal (porta do `TerminalResponder`, sem locks) e shell em task própria; COMMAND_REQUEST (ação 1 = linha de shell, 2 = ping) respondido pelo `complete_command` do Node.
 - [x] Watchdog de sessão ligado: uma conexão que ficou calada além do tempo negociado é derrubada (o TraceView manda keepalive a cada ~5 s).
 - [x] Contrato de canais (`bally_channels.h`) e `Seal`; `KeyStore` carregando de bytes. *Feito na Fase 5, junto com o armazenamento da chave.*
-- [ ] **Exemplo `01_minimal`**: Serial e o terminal do TraceView.
+- [x] **Exemplo `01_minimal`**: Serial e o terminal do TraceView (o teste com o TraceView está na Fase 4).
 
 **Pronto quando:** o TraceView encontra o `01_minimal` por nome na serial e abre o terminal
 (`help`, `btp -status`). Plotar um tópico passou para o "pronto" da Fase 4, que é onde os
@@ -702,7 +702,7 @@ Branch `feature/recovery`. Decisões D19–D27, desenho em [4.14](#414-recovery-
   - [ ] `btp -bootloader` num app com TinyUSB (exemplo 01 ou 03): o PHY volta para a USB-Serial-JTAG e o esptool grava.
   - [ ] Recovery em outros chips: ESP32 clássico, C3 e C6 compilam; nenhum foi testado em placa.
   - [ ] Senha WPA2 na rede própria (`CONFIG_TRACEKIT_RECOVERY_AP_PASSWORD`).
-- [ ] TraceView (outro repositório): HMAC na aba OTA e botão "recovery" no dispositivo.
+- [x] TraceView (outro repositório): HMAC no envio de firmware (`lib/ota/otaauth`) e botão "recovery" no painel do dispositivo (`lib/devices/tracekitdialog`).
 - [ ] Depois: página de configuração. No recovery, só o Wi-Fi (é quando ele faz falta: o app não conecta). Arquivos do LittleFS ou do SD e outras configurações ficam no app, que já monta os volumes e tem espaço.
 
 **Pronto quando:** um dispositivo com o app quebrado volta a funcionar só pelo TraceView, sem cabo.
@@ -766,14 +766,15 @@ Estimativa do que esta fase acrescenta: ~15–25 KB de flash (SNTP ~8 KB, config
 - [x] `TraceKit::sleep_for()`, `sleep_until()`, `wake_reason()`, `wake_count()`, `stay_awake()`; `SleepConfig` com GPIO de despertar (ext1 ou GPIO conforme o chip) e GPIO de manter acordado.
 - [x] Antes de dormir: `flush_ms` para as filas saírem, a lib para de rodar, o link para (o cliente TCP vê a conexão fechar, o Wi-Fi sai do AP).
 - [x] `boot_id` em blocos de 64 reservados no NVS + RTC (`plan_boot_id`, testado no host): ao acordar, nenhuma escrita na flash.
-- [ ] Wi-Fi com canal/BSSID do RTC (reconexão rápida). Ainda não: hoje cada despertar faz o scan, e a primeira tentativa de autenticação costuma falhar (`reason 2`), o que leva ~5–10 s para conectar.
+- [x] Wi-Fi com canal/BSSID do RTC (reconexão rápida): duas tentativas no último AP, depois o scan normal. Testes de host em `test_wifi`.
+- [ ] Medir na placa o tempo de conexão ao acordar (antes: ~5–10 s, com scan e a primeira autenticação recusada, `reason 2`).
 - [x] `btp -awake <min>` (0 libera) e `btp -sleep` (motivo, número de despertares, se está mantido acordado).
 - [x] O detector de crash loop não conta o despertar (o motivo do reset é `DEEPSLEEP`).
 - [x] Exemplo 07 (`07_sleep_sensor`): acorda, mede, grava `log.csv` com data, publica, fica `awake_ms` e dorme `period_s` (configurações).
 - [x] Na placa: ciclos de 60 s com `boot_id` seguido (430, 431, 432...) sem gravar na flash; `btp -awake` pego numa janela acordada; a hora (do SNTP) sobrevive ao sono profundo; o log mostra os despertares. GPIO de despertar e de manter acordado não testados (nada ligado na placa).
 
 **S5. Fechamento**
-- [ ] README, CHANGELOG, matriz de suporte; build dos exemplos no CI.
+- [x] README, CHANGELOG, matriz de suporte; build dos exemplos no CI.
 - [ ] Em hardware (ESP32-S3): configurações sobrevivem a reboot e ao `factory_reset yes`; hora por SNTP e manual; consumo com `Saving`; ciclos de sono com reconexão e `boot_id` sem repetir.
 
 ### Fase 6: primeiro produto real (bally_OS)
@@ -791,8 +792,8 @@ Validar a API numa aplicação grande. É o teste de fogo da lib, não o objetiv
 
 ### Fase 7: v1.0.0
 
-- [ ] README de cada exemplo e guia "meu primeiro dispositivo".
-- [ ] Referência da API pública.
+- [x] README de cada exemplo e guia "meu primeiro dispositivo" ([PRIMEIRO_DISPOSITIVO.md](PRIMEIRO_DISPOSITIVO.md)).
+- [x] Referência da API pública ([API.md](API.md)).
 - [ ] Tag `v1.0.0`.
 
 ### Depois da v1

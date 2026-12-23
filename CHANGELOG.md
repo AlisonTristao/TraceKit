@@ -6,6 +6,13 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+### Adicionado
+- **Volta rápida ao Wi-Fi depois do sono profundo**: o canal e o BSSID da última conexão ficam na
+  memória do RTC, e ao acordar a estação vai direto nesse ponto de acesso, sem scan. Se ele recusar
+  duas vezes ou não responder em 6 s, o scan normal vem em seguida.
+- **Documentação**: README em cada exemplo, guia [Meu primeiro dispositivo](docs/PRIMEIRO_DISPOSITIVO.md)
+  e [referência da API](docs/API.md).
+
 ### Corrigido
 - **Uma lista de tópicos grande demais para o preset de memória sumia sem aviso**: o `btp::Node`
   descarta o manifesto que não cabe, e o TraceView mostrava o dispositivo conectado e sem tópicos.

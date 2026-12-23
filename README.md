@@ -107,6 +107,9 @@ dependencies:
 
 ## Início rápido
 
+Para um passo a passo completo, do projeto vazio ao Wi-Fi cifrado, veja
+[Meu primeiro dispositivo](docs/PRIMEIRO_DISPOSITIVO.md).
+
 Estrutura mínima de um projeto PlatformIO com a TraceKit em `components/TraceKit`:
 
 ```text
@@ -526,6 +529,8 @@ extern "C" void app_main() {
   `device.wake_count()`, o número de ciclos.
 - Hora, configurações e o contador de boots são preservados sem escrita na flash a cada
   ciclo.
+- Com link TCP, o último ponto de acesso é tentado primeiro, sem procurar redes. Se ele não
+  responder, a busca normal acontece em seguida.
 - Antes de dormir, a biblioteca aguarda `sleep.flush_ms` para esvaziar as filas e encerra
   o link.
 - `sleep.wake_gpio` define um GPIO de despertar; `sleep.awake_gpio`, mantido ativo na
@@ -582,7 +587,7 @@ as mensagens são cifradas com AES-128-GCM.
 **Provisionamento:**
 
 ```text
-python tools/provision_key.py --password-e <senha E> --password-l <senha L>
+python tools/provision_key.py        # pergunta as senhas E e L
 # copie o bally.key gerado para a pasta data/ do projeto
 pio run -t uploadfs
 ```
@@ -776,6 +781,9 @@ Disponíveis em todos os dispositivos, pelo terminal do TraceView ou por
 
 ## Referência da API
 
+Resumo por grupo. A lista completa, com `DeviceConfig`, tópicos, comandos e erros, está em
+[docs/API.md](docs/API.md).
+
 | Grupo | Métodos de `TraceKit` |
 |---|---|
 | Ciclo de vida | `begin()`, `state()`, `last_error()`, `routine()`, `tick()` |
@@ -824,6 +832,8 @@ python tools/btp_term.py meu-sensor.local --password-e <senha E> "btp -status" "
 | [06_recovery_s3](examples/06_recovery_s3) | ESP32-S3 sem periféricos externos: sensor de temperatura interno, LED RGB, configurações, economia de energia, PSRAM e recovery |
 | [07_sleep_sensor](examples/07_sleep_sensor) | Sensor a bateria com sono profundo e despertar por botão |
 
+Cada pasta tem um README com o material, os passos e os problemas comuns.
+
 Os exemplos usam a biblioteca a partir deste repositório e baixam as demais dependências
 no primeiro build:
 
@@ -842,6 +852,8 @@ pio run -d TraceKit/examples/01_minimal -t upload
 
 ## Documentação adicional
 
+- [docs/PRIMEIRO_DISPOSITIVO.md](docs/PRIMEIRO_DISPOSITIVO.md) — guia do primeiro projeto.
+- [docs/API.md](docs/API.md) — referência da API.
 - [CONTRIBUTING.md](CONTRIBUTING.md) — organização do código, build e testes.
 - [CHANGELOG.md](CHANGELOG.md) — histórico de versões.
 - [docs/PLANO.md](docs/PLANO.md) — decisões de arquitetura e roadmap.

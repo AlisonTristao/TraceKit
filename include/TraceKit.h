@@ -4,9 +4,7 @@
 // TraceKit -- the one object an application needs to talk to TraceView over
 // BTP. See README.md for the target API and docs/PLANO.md for the plan.
 //
-// Status (Phase 4): identity, one link per boot, the BTP node with session,
-// manifest and STATUS, the TraceView terminal, commands and telemetry topics.
-// The key and the file system arrive in Phase 5.
+// Reference: docs/API.md.
 
 #include <tracekit/app.h>
 #include <tracekit/commands.h>
