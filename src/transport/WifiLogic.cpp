@@ -5,18 +5,36 @@
 namespace tracekit {
 
 WifiLogic::Action WifiLogic::begin(const WifiNetwork* networks, std::size_t count,
-                                   std::uint32_t now_ms) noexcept {
+                                   std::uint32_t now_ms, const KnownAp* known) noexcept {
     networks_ = networks;
     count_ = networks != nullptr ? count : 0U;
     failures_ = 0U;
     backoff_ms_ = 0U;
     last_failure_ = Failure::None;
     last_failed_ = kNone;
+    known_attempts_ = 0U;
     if (count_ == 0U) {
         state_ = State::Idle;
         return Action{};
     }
+    if (known != nullptr && known->network < count_ && known->channel != 0U) {
+        known_ = *known;
+        known_attempts_ = kKnownAttempts;
+        return connect_known(now_ms);
+    }
     return start_scan(now_ms);
+}
+
+WifiLogic::Action WifiLogic::connect_known(std::uint32_t now_ms) noexcept {
+    current_ = known_.network;
+    state_ = State::Connecting;
+    deadline_ms_ = now_ms + timing_.known_timeout_ms;
+    Action action;
+    action.kind = ActionKind::Connect;
+    action.network = known_.network;
+    action.channel = known_.channel;
+    std::memcpy(action.bssid, known_.bssid, sizeof(action.bssid));
+    return action;
 }
 
 WifiLogic::Action WifiLogic::start_scan(std::uint32_t now_ms) noexcept {
@@ -30,6 +48,20 @@ WifiLogic::Action WifiLogic::start_scan(std::uint32_t now_ms) noexcept {
 WifiLogic::Action WifiLogic::fail(Failure failure, std::uint32_t now_ms,
                                   bool disconnect) noexcept {
     last_failure_ = failure;
+    if (state_ == State::Connecting && known_attempts_ != 0U) {
+        // The remembered AP: not a failure of the network, just a shortcut
+        // that did not work.
+        --known_attempts_;
+        if (failure == Failure::Disconnected && known_attempts_ != 0U) return connect_known(now_ms);
+        known_attempts_ = 0U;
+        if (!disconnect) return start_scan(now_ms);
+        // Drop the half-made association first; the next tick() scans.
+        state_ = State::Backoff;
+        deadline_ms_ = now_ms;
+        Action drop;
+        drop.kind = ActionKind::Disconnect;
+        return drop;
+    }
     // Only an attempt on a network counts against it; a scan that found
     // nothing does not.
     if (state_ == State::Connecting) last_failed_ = current_;
@@ -103,6 +135,7 @@ void WifiLogic::on_got_ip(std::uint32_t now_ms) noexcept {
     (void)now_ms;
     if (state_ != State::Connecting && state_ != State::Connected) return;
     state_ = State::Connected;
+    known_attempts_ = 0U;
     last_failed_ = kNone;
     failures_ = 0U;
     backoff_ms_ = 0U;

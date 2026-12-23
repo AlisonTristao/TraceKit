@@ -304,6 +304,70 @@ void timers_survive_the_32_bit_wraparound() {
     CHECK(logic.tick(near_wrap + 1000U).kind == WifiLogic::ActionKind::StartScan);
 }
 
+// ---- the remembered AP (wake from deep sleep) ---------------------------------
+
+WifiLogic::KnownAp known_oficina() {
+    WifiLogic::KnownAp k;
+    k.network = 1U;
+    k.channel = 6U;
+    k.bssid[5] = 6U;
+    return k;
+}
+
+void a_known_ap_connects_without_a_scan() {
+    WifiLogic logic;
+    const auto known = known_oficina();
+    const auto action = logic.begin(networks, 2U, 0U, &known);
+    CHECK(action.kind == WifiLogic::ActionKind::Connect);
+    CHECK(action.network == 1U);
+    CHECK(action.channel == 6U);
+    CHECK(action.bssid[5] == 6U);
+    logic.on_got_ip(400U);
+    CHECK(logic.state() == WifiLogic::State::Connected);
+    // Once connected it is an ordinary connection: a drop backs off, then scans.
+    logic.on_disconnected(1000U);
+    CHECK(logic.state() == WifiLogic::State::Backoff);
+    CHECK(logic.failures_in_a_row() == 1U);
+}
+
+void a_known_ap_that_refuses_is_retried_once_then_scanned() {
+    WifiLogic logic;
+    const auto known = known_oficina();
+    logic.begin(networks, 2U, 0U, &known);
+    CHECK(logic.on_disconnected(100U).kind == WifiLogic::ActionKind::Connect);
+    CHECK(logic.on_disconnected(200U).kind == WifiLogic::ActionKind::StartScan);
+    CHECK(logic.state() == WifiLogic::State::Scanning);
+    CHECK(logic.failures_in_a_row() == 0U);
+    // Not held against "oficina": alone in sight or not, list order rules.
+    const WifiLogic::Visible both[] = {ap("oficina", 11), ap("casa", 1)};
+    CHECK(logic.on_scan_done(both, 2U, 300U).network == 0U);
+    logic.on_disconnected(400U);  // from here on, a normal failure
+    CHECK(logic.state() == WifiLogic::State::Backoff);
+    CHECK(logic.failures_in_a_row() == 1U);
+}
+
+void a_silent_known_ap_times_out_into_a_scan() {
+    WifiLogic::Timing timing;
+    timing.known_timeout_ms = 3000U;
+    WifiLogic logic(timing);
+    const auto known = known_oficina();
+    logic.begin(networks, 2U, 0U, &known);
+    CHECK(logic.tick(2999U).kind == WifiLogic::ActionKind::None);
+    CHECK(logic.tick(3000U).kind == WifiLogic::ActionKind::Disconnect);
+    CHECK(logic.tick(3001U).kind == WifiLogic::ActionKind::StartScan);
+    CHECK(logic.failures_in_a_row() == 0U);
+}
+
+void an_unusable_known_ap_is_ignored() {
+    WifiLogic logic;
+    auto known = known_oficina();
+    known.network = 2U;  // no longer in the list
+    CHECK(logic.begin(networks, 2U, 0U, &known).kind == WifiLogic::ActionKind::StartScan);
+    known = known_oficina();
+    known.channel = 0U;
+    CHECK(logic.begin(networks, 2U, 0U, &known).kind == WifiLogic::ActionKind::StartScan);
+}
+
 }  // namespace
 
 int main() {
@@ -321,6 +385,10 @@ int main() {
     connect_timeout_disconnects_before_retrying();
     scan_timeout_backs_off();
     a_drop_after_connecting_recovers_quickly();
+    a_known_ap_connects_without_a_scan();
+    a_known_ap_that_refuses_is_retried_once_then_scanned();
+    a_silent_known_ap_times_out_into_a_scan();
+    an_unusable_known_ap_is_ignored();
     stale_events_are_ignored();
     timers_survive_the_32_bit_wraparound();
     return test_result("test_wifi");

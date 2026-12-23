@@ -11,6 +11,7 @@
 //   Scanning --scan done, nothing known visible / scan timeout--> Backoff
 //   Connected --disconnected--> Backoff          (bally_OS never recovered here)
 //   Backoff --delay elapsed--> Scanning
+//   Idle --begin(known AP)--> Connecting         (wake from deep sleep: no scan)
 //
 // The backoff doubles on each failure, from `backoff_min_ms` up to
 // `backoff_max_ms`, and resets once connected. A lost connection first waits
@@ -34,6 +35,15 @@ public:
         std::uint32_t connect_timeout_ms = 15000U;
         std::uint32_t backoff_min_ms = 1000U;
         std::uint32_t backoff_max_ms = 30000U;
+        /// An attempt on the remembered AP gives up sooner: a scan is waiting.
+        std::uint32_t known_timeout_ms = 6000U;
+    };
+
+    /// The access point of the last connection, kept across deep sleep.
+    struct KnownAp {
+        std::size_t network = 0U;  ///< index in the networks list
+        std::uint8_t channel = 0U;
+        std::uint8_t bssid[6] = {};
     };
 
     /// One access point from a scan.
@@ -66,7 +76,14 @@ public:
     /// Starts looking for `networks` (the parsed networks file, not copied:
     /// must outlive this object). With no networks it stays Idle and returns
     /// None -- the caller reports the empty file.
-    Action begin(const WifiNetwork* networks, std::size_t count, std::uint32_t now_ms) noexcept;
+    ///
+    /// `known` (optional) is tried first, straight at its channel and BSSID.
+    /// The first authentication after a wake is often refused, so it gets
+    /// kKnownAttempts; then the normal scan runs, with no backoff and nothing
+    /// counted against the network (its AP may just have changed channel).
+    Action begin(const WifiNetwork* networks, std::size_t count, std::uint32_t now_ms,
+                 const KnownAp* known = nullptr) noexcept;
+    static constexpr std::uint8_t kKnownAttempts = 2U;
 
     /// Timeouts and backoff expiry. Call regularly (every pass of the task).
     Action tick(std::uint32_t now_ms) noexcept;
@@ -95,6 +112,7 @@ public:
 private:
     Action fail(Failure failure, std::uint32_t now_ms, bool disconnect) noexcept;
     Action start_scan(std::uint32_t now_ms) noexcept;
+    Action connect_known(std::uint32_t now_ms) noexcept;
     static bool elapsed(std::uint32_t now_ms, std::uint32_t deadline_ms) noexcept {
         return static_cast<std::int32_t>(now_ms - deadline_ms) >= 0;
     }
@@ -110,6 +128,8 @@ private:
     std::uint32_t deadline_ms_ = 0U;
     std::uint32_t backoff_ms_ = 0U;
     std::uint32_t failures_ = 0U;
+    KnownAp known_{};
+    std::uint8_t known_attempts_ = 0U;  ///< left for known_, counting the one running
 };
 
 const char* wifi_state_name(WifiLogic::State state) noexcept;

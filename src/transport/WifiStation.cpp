@@ -3,8 +3,10 @@
 #include <cstdio>
 #include <cstring>
 
+#include <esp_attr.h>
 #include <esp_log.h>
 #include <esp_netif.h>
+#include <esp_system.h>
 #include <esp_wifi.h>
 
 #include "core/LogTags.h"
@@ -14,6 +16,41 @@ namespace tracekit {
 namespace {
 
 constexpr const char* kTag = tag::kWifi;
+
+// The AP of the last connection, for a fast join after deep sleep
+// (WifiLogic::begin). RTC memory: kept while sleeping, garbage after a
+// power-up. Used only on a wake, and only with the magic in place.
+constexpr std::uint32_t kRtcMagic = 0xB7D0AB01U;
+struct RtcAp {
+    std::uint32_t magic;
+    char ssid[WifiNetwork::kMaxSsid + 1U];
+    std::uint8_t bssid[6];
+    std::uint8_t channel;
+};
+RTC_NOINIT_ATTR RtcAp s_rtc_ap;
+
+/// The remembered AP, when this boot is a wake and its network is still known.
+bool remembered_ap(const WifiNetwork* networks, std::size_t count, WifiLogic::KnownAp& out) noexcept {
+    if (esp_reset_reason() != ESP_RST_DEEPSLEEP || s_rtc_ap.magic != kRtcMagic) return false;
+    for (std::size_t i = 0U; i < count; ++i) {
+        if (std::strncmp(networks[i].ssid, s_rtc_ap.ssid, sizeof(s_rtc_ap.ssid)) != 0) continue;
+        out.network = i;
+        out.channel = s_rtc_ap.channel;
+        std::memcpy(out.bssid, s_rtc_ap.bssid, sizeof(out.bssid));
+        return true;
+    }
+    return false;
+}
+
+void remember_ap(const char* ssid) noexcept {
+    wifi_ap_record_t ap{};
+    s_rtc_ap.magic = 0U;
+    if (esp_wifi_sta_get_ap_info(&ap) != ESP_OK) return;
+    std::snprintf(s_rtc_ap.ssid, sizeof(s_rtc_ap.ssid), "%s", ssid);
+    std::memcpy(s_rtc_ap.bssid, ap.bssid, sizeof(s_rtc_ap.bssid));
+    s_rtc_ap.channel = ap.primary;
+    s_rtc_ap.magic = kRtcMagic;
+}
 
 // Short hint for the common disconnect reasons; the number is always logged
 // next to it.
@@ -83,8 +120,14 @@ esp_err_t WifiStation::start(const WifiNetwork* networks, std::size_t count, Err
     count_ = count;
     running_ = true;
     const std::uint32_t now = static_cast<std::uint32_t>(esp_log_timestamp());
-    ESP_LOGI(kTag, "looking for %u known network(s)", static_cast<unsigned>(count));
-    apply(logic_.begin(networks, count, now), now);
+    WifiLogic::KnownAp known;
+    const bool fast = remembered_ap(networks, count, known);
+    if (fast) {
+        ESP_LOGI(kTag, "back from deep sleep: trying the last access point first");
+    } else {
+        ESP_LOGI(kTag, "looking for %u known network(s)", static_cast<unsigned>(count));
+    }
+    apply(logic_.begin(networks, count, now, fast ? &known : nullptr), now);
     state_ = logic_.state();
     return ESP_OK;
 }
@@ -149,6 +192,7 @@ void WifiStation::poll(std::uint32_t now_ms) noexcept {
         logic_.on_got_ip(now_ms);
         if (logic_.state() == WifiLogic::State::Connected) {
             ESP_LOGI(kTag, "connected to \"%s\" as %s", ssid(), ip_);
+            remember_ap(ssid());
         }
     }
 
