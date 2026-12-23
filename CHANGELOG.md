@@ -7,6 +7,10 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 ## [Não lançado]
 
 ### Corrigido
+- **Uma lista de tópicos grande demais para o preset de memória sumia sem aviso**: o `btp::Node`
+  descarta o manifesto que não cabe, e o TraceView mostrava o dispositivo conectado e sem tópicos.
+  Agora o `begin()` confere o tamanho e registra o erro no log, com o limite e o que fazer
+  (`protocol/ManifestFit.h`). O dispositivo continua funcionando no resto.
 - **Uma saída de comando longa e colorida deixava o terminal inteiro na cor dela**: o corte em
   `kMaxCommandOut` caía no meio de uma linha, depois do `ESC[31m` e antes do `ESC[0m`, e o aviso
   `[output truncated]`, o `[status=...]` e o prompt seguinte saíam vermelhos (o `btp` sem comando

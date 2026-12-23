@@ -47,6 +47,7 @@ set(tracekit_srcs
     "src/protocol/SettingsRegistry.cpp"
     "src/protocol/ShellText.cpp"
     "src/protocol/Terminal.cpp"
+    "src/protocol/ManifestFit.cpp"
     "src/protocol/TopicRegistry.cpp"
     "src/security/DeviceKey.cpp"
     "src/security/KeyStore.cpp"

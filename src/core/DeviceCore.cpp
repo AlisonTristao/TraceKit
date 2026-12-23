@@ -36,6 +36,7 @@
 #include "core/TimeText.h"
 #include "core/LogTags.h"
 #include "core/Restart.h"
+#include "protocol/ManifestFit.h"
 #include "storage/Mount.h"
 #include "transport/BleLink.h"
 #include "transport/EspNowLink.h"
@@ -593,6 +594,16 @@ esp_err_t DeviceCore::create_node(const TraceKit::TopicsFn& topics) noexcept {
         ESP_LOGI(tag::kTopic, "%u topic(s) declared", static_cast<unsigned>(registry_.size()));
     }
     node_->serve_catalog(catalog_, static_cast<std::uint8_t>(btp::Role::Producer), uuid_, device_.name);
+    // Not fatal: the terminal, commands and topics already known to TraceView
+    // still work. But without this line the device just shows no topics there.
+    std::size_t manifest_size = 0U;
+    const std::size_t manifest_limit = max_message_payload();
+    if (check_manifest_fit(*catalog_, device_.name, manifest_limit, &manifest_size) == ManifestFit::TooLarge) {
+        ESP_LOGE(kTag,
+                 "the topic list does not fit the memory preset (%u bytes): TraceView will not receive it. "
+                 "Use a larger preset (DeviceConfig::memory), or fewer or shorter names, units and descriptions",
+                 static_cast<unsigned>(manifest_limit));
+    }
     node_->enable_status(kStatusPeriodMs);
     if (!node_->begin(false)) {
         return fail(error_, ESP_FAIL, kTag, "btp::Node::begin() failed (identity or storage)");
